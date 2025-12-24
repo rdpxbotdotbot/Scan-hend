@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Hand Tracking Particle System</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: black;
+        }
+        video {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            width: 200px;
+            transform: scaleX(-1);
+            border: 2px solid white;
+        }
+        canvas {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+
+<video id="video" autoplay playsinline></video>
+
+<!-- MediaPipe -->
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+<!-- Three.js -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+let scene, camera, renderer;
+let particle;
+
+init();
+animate();
+
+/* ---------- THREE.JS SETUP ---------- */
+function init() {
+    scene = new THREE.Scene();
+
+    camera = new THREE.PerspectiveCamera(
+        75,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        1000
+    );
+    camera.position.z = 5;
+
+    renderer = new THREE.WebGLRenderer({ alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    // Particle
+    const geometry = new THREE.SphereGeometry(0.08, 32, 32);
+    const material = new THREE.MeshBasicMaterial({ color: 0x00ffff });
+    particle = new THREE.Mesh(geometry, material);
+    scene.add(particle);
+
+    window.addEventListener('resize', onResize);
+}
+
+function onResize() {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+/* ---------- MEDIAPIPE HANDS ---------- */
+const video = document.getElementById("video");
+
+const hands = new Hands({
+    locateFile: (file) =>
+        `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+});
+
+hands.setOptions({
+    maxNumHands: 1,
+    modelComplexity: 1,
+    minDetectionConfidence: 0.7,
+    minTrackingConfidence: 0.7
+});
+
+hands.onResults(onResults);
+
+const cameraFeed = new Camera(video, {
+    onFrame: async () => {
+        await hands.send({ image: video });
+    },
+    width: 640,
+    height: 480
+});
+
+cameraFeed.start();
+
+/* ---------- HAND TRACKING ---------- */
+function onResults(results) {
+    if (results.multiHandLandmarks) {
+        const landmarks = results.multiHandLandmarks[0];
+
+        // Index finger tip (landmark 8)
+        const x = (landmarks[8].x - 0.5) * 6;
+        const y = -(landmarks[8].y - 0.5) * 4;
+
+        particle.position.set(x, y, 0);
+    }
+}
+
+/* ---------- ANIMATION LOOP ---------- */
+function animate() {
+    requestAnimationFrame(animate);
+    renderer.render(scene, camera);
+}
+</script>
+
+</body>
+</html>
